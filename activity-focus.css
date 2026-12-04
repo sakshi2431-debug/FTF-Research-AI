@@ -1,0 +1,96 @@
+/* Study activity selection. The original cards and composer keep their existing styling. */
+.activity-focus {
+  width: 872.4px;
+  margin: 132px auto 0;
+  text-align: center;
+}
+.activity-visual { width: 96px; height: 72px; margin: 0 auto 12px; }
+.activity-visual svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.activity-flight {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+.activity-flight svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.activity-leaving .card { pointer-events: none; transition: none; }
+.activity-focus h2 {
+  margin: 0;
+  font-size: var(--fs-24);
+  line-height: var(--lh-24);
+  font-weight: 600;
+  color: var(--gray-900);
+}
+.activity-focus p {
+  margin: 7.2px 0 0;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  color: var(--gray-600);
+}
+body.activity-focused:not(.chatting) .home-head > div { display: none; }
+body.activity-focused:not(.chatting) .home-head { justify-content: flex-end; }
+body.activity-focused:not(.chatting) .dock { margin-top: 28.8px; }
+body.activity-focused:not(.chatting) .banner,
+body.activity-focused:not(.chatting) #homeMic { display: none; }
+body.activity-focused:not(.chatting) .composer textarea { min-height: 72px; }
+body.activity-focused:not(.chatting) .activity-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 0 16.8px;
+  gap: 9.6px;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.activity-send svg { width: 19.2px; height: 19.2px; flex: none; }
+.activity-change {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 43.2px;
+  margin: 14.4px auto 0;
+  padding: 0 12px;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+  color: var(--gray-600);
+  border-radius: var(--radius-md);
+}
+.activity-change:hover { color: var(--brand-700); background: var(--brand-50); }
+.activity-change:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 3px; }
+body.chatting .activity-focus,
+body.chatting .activity-change { display: none; }
+
+/* Generated Study quizzes and flashcards keep their existing practice widgets. */
+body.view-practice main,
+body.view-practice .chat-nav { display: none; }
+.practice-activity {
+  width: min(1100px, calc(100% - 96px));
+  margin: 28.8px auto 0;
+  padding-bottom: 48px;
+}
+.practice-activity-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  color: var(--gray-600);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+.practice-activity-bar .link-btn { margin-left: -14px; }
+.practice-activity-status {
+  margin: 72px 0;
+  text-align: center;
+  font-size: var(--fs-16);
+  color: var(--gray-600);
+}
+.practice-activity .widget { margin: 19.2px 0 0; animation: none; }
+.practice-activity .w-title { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .practice-activity .widget { animation: none; }
+}

@@ -562,7 +562,7 @@
     background: var(--white); border: 1px solid var(--gray-100); border-radius: var(--radius-4xl);
     box-shadow: var(--shadow-xl);
   }
-  body:not(.view-library):not(.view-dashboard):not(.view-spaces) .chat-nav { display: flex; }
+  body:not(.view-library):not(.view-dashboard):not(.view-spaces):not(.view-practice) .chat-nav { display: flex; }
   .cn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .cn-new { flex: 1; min-width: 0; height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 8px; border-radius: var(--radius-xl); font-size: var(--fs-16); font-weight: 500; color: var(--gray-900); text-align: left; }
   .cn-tile { flex: none; width: 38px; height: 38px; border-radius: var(--radius-lg); display: grid; place-items: center; background: var(--indigo-50); color: var(--blue); }
@@ -2281,6 +2281,7 @@
   @media (hover: none) { .nb-cmenu { opacity: 1; } }
   .nb-cmore .lib-menu { right: 0; left: auto; min-width: 288px; }
 </style>
+<link rel="stylesheet" href="activity-focus.css" />
 </head>
 <body>
 
@@ -2435,7 +2436,7 @@
     </button>
   </div>
 
-  <section class="grid" id="modes">
+  <section class="grid" id="modes" aria-label="Study activities">
     <!-- Ask Aurora -->
     <button class="card" data-mode="ask">
       <span class="art">
@@ -2534,6 +2535,12 @@
     </button>
   </section>
 
+  <section class="activity-focus" id="activityFocus" aria-labelledby="activityTitle" hidden>
+    <div class="activity-visual" id="activityVisual" aria-hidden="true"></div>
+    <h2 id="activityTitle"></h2>
+    <p id="activityHelp"></p>
+  </section>
+
   <div class="chat-top">
     <button class="back" id="back">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
@@ -2566,6 +2573,7 @@
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         </button>
         <button type="submit" class="send" id="send" aria-label="Send">
+          <span id="activitySubmitLabel" hidden></span>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/></svg>
         </button>
         </div>
@@ -2604,6 +2612,7 @@
         </div>
       </div>
     </form>
+    <button type="button" class="link-btn activity-change" id="changeActivity" hidden>Change activity</button>
     <div class="orb-wrap" aria-live="polite">
       <button type="button" class="orb" id="orb" data-state="idle" aria-label="Aurora voice">
         <span class="orb-inner" aria-hidden="true">
@@ -2631,6 +2640,15 @@
     <button type="button" class="p-lib" data-go="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7C12 5.93913 11.5786 4.92172 10.8284 4.17157C10.0783 3.42143 9.06087 3 8 3H2V18H9C9.79565 18 10.5587 18.3161 11.1213 18.8787C11.6839 19.4413 12 20.2044 12 21M12 7V21M12 7C12 5.93913 12.4214 4.92172 13.1716 4.17157C13.9217 3.42143 14.9391 3 16 3H22V18H15C14.2044 18 13.4413 18.3161 12.8787 18.8787C12.3161 19.4413 12 20.2044 12 21"/></svg>Go to Library</button>
   </aside>
 </main>
+
+<section class="practice-activity" id="practiceActivity" role="main" aria-label="Study practice" hidden>
+  <div class="practice-activity-bar">
+    <button type="button" class="link-btn" id="practiceBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back to Study</button>
+    <span id="studyPracticeKind">Practice · Not graded</span>
+  </div>
+  <p class="practice-activity-status" id="studyPracticeStatus" role="status" hidden></p>
+  <div id="studyPracticeContent" aria-busy="false"></div>
+</section>
 
 <section class="library" id="library" role="main" aria-labelledby="libTitle">
   <nav class="crumbs" id="libCrumbs" aria-label="Breadcrumb"></nav>
@@ -2760,6 +2778,7 @@
 </div>
 
 
+<script src="study-intent.js"></script>
 <script>
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
@@ -2788,7 +2807,7 @@
   const pageEl = () => {
     const b = document.body.classList;
     return b.contains('view-library') ? $('.library') : b.contains('view-dashboard') ? $('#dashboard')
-      : b.contains('view-spaces') ? $('#spaces') : b.contains('view-share') ? $('#shareView') : null;
+      : b.contains('view-spaces') ? $('#spaces') : b.contains('view-practice') ? $('#practiceActivity') : b.contains('view-share') ? $('#shareView') : null;
   };
   // Overlays (modal, toast, docked chat) follow the visible part of the canvas as the page scrolls.
   let curStageH = 0;
@@ -2800,7 +2819,7 @@
   window.addEventListener('scroll', syncScroll, { passive: true });
   const fit = () => {
     const w = window.innerWidth, h = window.innerHeight, b = document.body.classList;
-    const home = !['chatting', 'view-library', 'view-dashboard', 'view-spaces', 'view-share'].some(c => b.contains(c));
+    const home = !['chatting', 'view-library', 'view-dashboard', 'view-spaces', 'view-practice', 'view-share'].some(c => b.contains(c));
     let stageH;
     // Design-system sizes render true: 1 design px = 1 CSS px (the canvas is 1.2x design px), so regular
     // text (Text sm) is exactly 14px on every page. Only windows narrower than the layout scale down.
@@ -2810,7 +2829,8 @@
     if (home) {
       const main = $('main');
       stage.style.setProperty('--card-h', '284.4px');
-      if (main.offsetHeight) homeH = main.offsetTop + main.scrollHeight + 36;
+      // Keep the original canvas scale while the cards give way to the prompt.
+      if (main.offsetHeight && !b.contains('activity-focused')) homeH = main.offsetTop + main.scrollHeight + 36;
     }
     S = Math.min(h / homeH, w / (1060 + navW()));   // fills the window: grows on big screens, shrinks on small ones
     const avail = h / S;
@@ -2845,7 +2865,7 @@
     const b = document.body.classList;
     const target = b.contains('view-library') ? ($('#libDetail:not([hidden]) .d-title') || $('#libTitle'))
       : b.contains('view-dashboard') ? $('#dashTitle') : b.contains('view-spaces') ? $('#spacesTitle')
-      : b.contains('chatting') ? $('#prompt') : $('main h1');
+      : b.contains('view-practice') ? ($('#studyPracticeTitle') || $('#practiceBack')) : b.contains('chatting') ? $('#prompt') : $('main h1');
     if (!target) return;
     if (!target.matches('input, textarea, button, a, [tabindex]')) target.setAttribute('tabindex', '-1');
     target.focus();
@@ -2853,7 +2873,7 @@
   new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('load', fit);
   // Re-fit when the input area changes height (banner dismissed, files attached, longer prompt).
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!document.documentElement.classList.contains('no-scroll')) fit(); }); ['.library', '#dashboard', '#spaces', '#shareView'].forEach(sel => $(sel) && ro.observe($(sel))); }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!document.documentElement.classList.contains('no-scroll')) fit(); }); ['.library', '#dashboard', '#spaces', '#practiceActivity', '#shareView'].forEach(sel => $(sel) && ro.observe($(sel))); }
   if (window.ResizeObserver) { let lastH = 0; new ResizeObserver(([e]) => { const hh = Math.round(e.contentRect.height); if (hh !== lastH) { lastH = hh; fit(); } }).observe($('.dock')); }
   fit();
   // The part of the canvas currently on screen (canvas px), for placing toasts and dialogs.
@@ -2911,20 +2931,156 @@
     prompt.setSelectionRange(text.length, text.length);
   };
 
-  // Mode cards
+  // Activity selection uses the same textarea throughout; changing activity never replaces a draft.
   const modes = {
-    ask:   { text: '', ph: 'Ask Aurora anything...' },
-    quiz:  { text: 'Create a quiz on ', ph: 'What topic should the quiz cover?' },
-    flash: { text: 'Build flashcards for ', ph: 'Paste notes or name a topic...' },
+    ask: { title: 'Ask Aurora', help: 'What would you like help understanding?', ph: 'Ask a question or add your materials…', action: 'Ask Aurora', prefix: '' },
+    quiz: { title: 'Create a practice quiz', help: 'What would you like to test yourself on?', ph: 'Enter a topic or add your materials…', action: 'Create quiz', prefix: 'Create a quiz on ' },
+    flash: { title: 'Build flashcards', help: 'What would you like to remember?', ph: 'Enter a topic or add your materials…', action: 'Create flashcards', prefix: 'Build flashcards for ' },
+    voice: { title: 'Voice study', help: 'Choose a topic, then talk it through with Aurora.', ph: 'What would you like to talk about? (optional)', action: 'Start voice study', prefix: '' },
   };
+  let selectedActivity = null, activityOpener = null, activityRevision = 0;
+  const activityAnimations = new Set();
+  const activityFlights = new Set();
+  const stopActivityAnimations = () => {
+    activityRevision++;
+    activityAnimations.forEach(a => a.cancel());
+    activityAnimations.clear();
+    activityFlights.forEach(el => el.remove());
+    activityFlights.clear();
+    $('#modes').classList.remove('activity-leaving');
+    $('#modes').inert = false;
+  };
+  const animateActivity = (el, frames, duration = 280, delay = 0, hold = false) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !el.animate) return Promise.resolve();
+    const a = el.animate(frames, { duration, delay, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'both' });
+    activityAnimations.add(a);
+    return a.finished.catch(() => {}).finally(() => { if (!hold) { activityAnimations.delete(a); a.cancel(); } });
+  };
+  const moveComposer = (from, emphasize = false) => {
+    const dock = $('.dock'), to = dock.getBoundingClientRect();
+    const movement = animateActivity(dock, [
+      { transform: `translateY(${(from.top - to.top) / S}px) scale(${emphasize ? '.985' : '1'})`, opacity: emphasize ? .68 : 1 },
+      { transform: 'translateY(0) scale(1)', opacity: 1 },
+    ], 520);
+    if (!emphasize) return movement;
+    const composer = $('#composer'), shadow = getComputedStyle(composer).boxShadow;
+    return Promise.all([movement, animateActivity(composer, [
+      { boxShadow: shadow },
+      { boxShadow: `${shadow}, 0 0 0 7.2px var(--brand-50)`, offset: .4 },
+      { boxShadow: shadow },
+    ], 640)]);
+  };
+  const resetActivityFocus = () => {
+    stopActivityAnimations();
+    selectedActivity = null;
+    document.body.classList.remove('activity-focused');
+    $('#modes').hidden = false;
+    $('#activityFocus').hidden = true;
+    $('#changeActivity').hidden = true;
+    $('#activitySubmitLabel').hidden = true;
+    $('#send').classList.remove('activity-send');
+    $('#send').setAttribute('aria-label', 'Send');
+    prompt.placeholder = 'Ask Aurora anything...';
+    prompt.setAttribute('aria-label', 'Ask Aurora anything');
+    prompt.removeAttribute('aria-describedby');
+    $$('.card[data-mode]').forEach(c => c.setAttribute('aria-expanded', 'false'));
+  };
+  const setActivityDetails = (mode, card) => {
+    const m = modes[mode];
+    selectedActivity = mode;
+    activityOpener = card;
+    $('#activityTitle').textContent = m.title;
+    $('#activityHelp').textContent = m.help;
+    // Reuse the selected card's illustration and the existing design-system tokens.
+    $('#activityVisual').innerHTML = $('.art', card).innerHTML;
+    $('#activitySubmitLabel').textContent = m.action;
+    $('#send').setAttribute('aria-label', m.action);
+    $('#send').classList.add('activity-send');
+    prompt.placeholder = m.ph;
+    prompt.setAttribute('aria-label', `${m.title}: topic or question`);
+    prompt.setAttribute('aria-describedby', 'activityHelp');
+    $$('.card[data-mode]').forEach(c => c.setAttribute('aria-expanded', String(c === card)));
+  };
+  const selectActivity = async (mode, card) => {
+    if (!modes[mode]) return;
+    stopActivityAnimations();
+    const revision = activityRevision, grid = $('#modes'), dock = $('.dock');
+    const from = dock.getBoundingClientRect();
+    setActivityDetails(mode, card);
+
+    // Carry the existing illustration into the focused prompt while its cards recede.
+    const art = $('.art', card), artFrom = art.getBoundingClientRect();
+    let flight;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      flight = document.createElement('div');
+      flight.className = 'activity-flight';
+      flight.setAttribute('aria-hidden', 'true');
+      flight.innerHTML = art.innerHTML;
+      Object.assign(flight.style, { left: `${artFrom.left}px`, top: `${artFrom.top}px`, width: `${artFrom.width}px`, height: `${artFrom.height}px` });
+      document.body.appendChild(flight);
+      activityFlights.add(flight);
+    }
+    grid.inert = true;
+    grid.classList.add('activity-leaving');
+    const cards = $$('.card[data-mode]', grid), selectedIndex = cards.indexOf(card);
+    await Promise.all([
+      animateActivity(art, [{ opacity: 0 }, { opacity: 0 }], 250, 0, true),
+      ...cards.map((c, i) => animateActivity(c, [
+        { opacity: 1, transform: 'translate(0, 0) scale(1)', filter: 'blur(0)' },
+        { opacity: 0, transform: `translate(${Math.sign(i - selectedIndex) * 18}px, ${c === card ? -8 : 12}px) scale(.94)`, filter: 'blur(4px)' },
+      ], 200, Math.abs(i - selectedIndex) * 18, true)),
+    ]);
+    if (revision !== activityRevision) return;
+    grid.hidden = true;
+    grid.inert = false;
+    grid.classList.remove('activity-leaving');
+    activityAnimations.forEach(a => { if (a.playState === 'finished') { a.cancel(); activityAnimations.delete(a); } });
+    $('#activityFocus').hidden = false;
+    $('#changeActivity').hidden = false;
+    document.body.classList.add('activity-focused');
+    $('#activitySubmitLabel').hidden = false;
+    autosize(); fit();
+    prompt.focus({ preventScroll: true });
+    const visual = $('#activityVisual'), target = visual.getBoundingClientRect();
+    const settleArt = flight ? animateActivity(flight, [
+      { transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
+      { transform: `translate(${target.left - artFrom.left}px, ${target.top - artFrom.top}px) scale(${target.width / artFrom.width}, ${target.height / artFrom.height})`, opacity: 1, offset: .84 },
+      { transform: `translate(${target.left - artFrom.left}px, ${target.top - artFrom.top}px) scale(${target.width / artFrom.width}, ${target.height / artFrom.height})`, opacity: 0 },
+    ], 520).finally(() => { flight.remove(); activityFlights.delete(flight); }) : Promise.resolve();
+    await Promise.all([
+      settleArt,
+      moveComposer(from, true),
+      animateActivity(visual, [{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], 520),
+      animateActivity($('#activityTitle'), [{ opacity: 0, transform: 'translateY(12px)', filter: 'blur(3px)' }, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' }], 420, 45),
+      animateActivity($('#activityHelp'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }], 420, 90),
+      animateActivity($('#changeActivity'), [{ opacity: 0 }, { opacity: 1 }], 320, 160),
+    ]);
+  };
+  $('#changeActivity').addEventListener('click', () => {
+    const from = $('.dock').getBoundingClientRect(), opener = activityOpener;
+    resetActivityFocus();
+    autosize(); fit();
+    opener?.focus({ preventScroll: true });
+    moveComposer(from);
+    $$('.card[data-mode]').forEach((c, i) => animateActivity(c, [
+      { opacity: 0, transform: 'translateY(16px) scale(.96)', filter: 'blur(3px)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0)' },
+    ], 420, i * 35));
+  });
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
+    if (!e.matches) return;
+    const mode = selectedActivity, opener = activityOpener, entering = !$('#modes').hidden;
+    stopActivityAnimations();
+    if (mode && entering) selectActivity(mode, opener);
+  });
   let voiceOn = false;
   $$('.card').forEach(card => card.addEventListener('click', () => {
-    const mode = card.dataset.mode;
-    $$('.card').forEach(c => c.classList.toggle('selected', c === card && mode !== 'ask'));
-    if (mode === 'voice') { startVoice(); return; }
-    const m = modes[mode];
-    fill(m.text, m.ph);
+    selectActivity(card.dataset.mode, card);
   }));
+  $$('.card[data-mode]').forEach(card => {
+    card.setAttribute('aria-controls', 'activityFocus');
+    card.setAttribute('aria-expanded', 'false');
+  });
 
   // Chips
 
@@ -3132,7 +3288,7 @@
   };
 
   // Quiz widget: one question at a time, with a results screen
-  const buildQuiz = (quiz) => {
+  const buildQuiz = (quiz, context = {}) => {
     const uid = ++widgetUid;
     const n = quiz.questions.length;
     const LABEL = { mc: 'Multiple choice', multi: 'Select all that apply', short: 'Short answer', long: 'Long answer' };
@@ -3142,7 +3298,7 @@
     const el = document.createElement('div');
     el.className = 'widget quiz';
     el.innerHTML = `
-      <div class="w-head"><div class="w-id"><span class="lib-ic t-quiz">${L_ICON.quiz}</span><div><div class="w-title">${esc(quiz.title)}</div><div class="w-sub">Knowledge check · ${quiz.questions.length} questions</div></div></div><div class="w-head-r"><span class="qz-count" aria-live="polite"></span></div></div>
+      <div class="w-head"><div class="w-id"><span class="lib-ic t-quiz">${L_ICON.quiz}</span><div>${context.standalone ? `<h1 class="w-title" id="studyPracticeTitle" tabindex="-1">${esc(quiz.title)}</h1>` : `<div class="w-title">${esc(quiz.title)}</div>`}<div class="w-sub">Knowledge check · ${quiz.questions.length} questions</div></div></div><div class="w-head-r"><span class="qz-count" aria-live="polite"></span></div></div>
       <div class="fc-progress" style="grid-template-columns: repeat(${n}, 1fr)">${quiz.questions.map(() => '<span class="seg"></span>').join('')}</div>
       ${quiz.questions.map((q, i) => {
         const qid = `q${uid}-${i}`;
@@ -3166,7 +3322,7 @@
         <span class="w-status"></span>
         <button type="button" class="nav-btn primary qz-next"><span>Next Question</span>${W_ICON.next}</button>
       </div>`;
-    $('.w-head-r', el).appendChild(saveButton('Save quiz', 'Saved to Library', `Saved “${quiz.title}”`, () => ({ type: 'quiz', title: quiz.title, source: 'Aurora response', session: sessionTitle(), tags: ['quiz'], body: quiz.questions.map((q, i) => `${i + 1}. ${q.q}`).join('\n'), payload: { kind: 'quiz', data: quiz } })));
+    $('.w-head-r', el).appendChild(saveButton('Save quiz', 'Saved to Library', `Saved “${quiz.title}”`, () => ({ type: 'quiz', title: quiz.title, source: context.standalone ? 'Aurora Study' : 'Aurora response', session: context.standalone ? context.topic : sessionTitle(), tags: ['quiz'], body: quiz.questions.map((q, i) => `${i + 1}. ${q.q}`).join('\n'), payload: { kind: 'quiz', data: quiz } })));
 
     const sections = $$('.q', el), resultsEl = $('.qz-results', el), foot = $('.qz-foot', el);
     const prev = $('.qz-prev', el), next = $('.qz-next', el), status = $('.w-status', el);
@@ -3414,14 +3570,14 @@
   };
 
   // Flashcards widget
-  const buildFlash = (set, topic) => {
+  const buildFlash = (set, topic, context = {}) => {
     const n = set.cards.length;
     let i = 0;
     const revealed = new Set();
     const el = document.createElement('div');
     el.className = 'widget fc';
     el.innerHTML = `
-      <div class="w-head"><div class="w-id"><span class="lib-ic t-flashcards">${L_ICON.flashcards}</span><div><div class="w-title">${esc(set.title)}</div><div class="w-sub">Rapid recall · ${set.cards.length} cards</div></div></div><div class="w-head-r"><span class="fc-count" aria-live="polite"></span></div></div>
+      <div class="w-head"><div class="w-id"><span class="lib-ic t-flashcards">${L_ICON.flashcards}</span><div>${context.standalone ? `<h1 class="w-title" id="studyPracticeTitle" tabindex="-1">${esc(set.title)}</h1>` : `<div class="w-title">${esc(set.title)}</div>`}<div class="w-sub">Rapid recall · ${set.cards.length} cards</div></div></div><div class="w-head-r"><span class="fc-count" aria-live="polite"></span></div></div>
       <div class="fc-progress" style="grid-template-columns: repeat(${n}, 1fr)">${set.cards.map(() => '<span class="seg"></span>').join('')}</div>
       <div class="fc-stage">
         <div class="fc-card" role="button" tabindex="0">
@@ -3435,7 +3591,7 @@
         <span class="fc-rev"></span>
         <button type="button" class="nav-btn primary fc-next"><span>Next Card</span>${W_ICON.next}</button>
       </div>`;
-    $('.w-head-r', el).appendChild(saveButton('Save flashcards', 'Saved to Library', `Saved “${set.title}”`, () => ({ type: 'flashcards', title: set.title, source: 'Aurora response', session: sessionTitle(), tags: ['flashcards'], body: set.cards.map(c => `- **${c.q}** ${c.a}`).join('\n'), payload: { kind: 'flash', data: set, topic } })));
+    $('.w-head-r', el).appendChild(saveButton('Save flashcards', 'Saved to Library', `Saved “${set.title}”`, () => ({ type: 'flashcards', title: set.title, source: context.standalone ? 'Aurora Study' : 'Aurora response', session: context.standalone ? topic : sessionTitle(), tags: ['flashcards'], body: set.cards.map(c => `- **${c.q}** ${c.a}`).join('\n'), payload: { kind: 'flash', data: set, topic } })));
     const card = $('.fc-card', el), front = $('.fc-front', el), back = $('.fc-back', el), done = $('.fc-done', el);
     const prev = $('.fc-prev', el), next = $('.fc-next', el);
 
@@ -3473,7 +3629,9 @@
       done.innerHTML = `<h4>Nice work!</h4><p>You reviewed all ${n} cards and revealed ${revealed.size}.</p>
         <div class="row-btns"><button type="button" class="nav-btn fc-again">${W_ICON.flip}<span>Review again</span></button><button type="button" class="nav-btn primary fc-quiz"><span>Quiz me on these</span></button></div>`;
       $('.fc-again', done).addEventListener('click', () => { i = 0; revealed.clear(); show(true); card.focus(); });
-      $('.fc-quiz', done).addEventListener('click', (ev) => quizFollowUp(set, el, revealed, ev.currentTarget));
+      $('.fc-quiz', done).addEventListener('click', (ev) => context.standalone
+        ? openStudyQuiz(topic, quizFromCards(set))
+        : quizFollowUp(set, el, revealed, ev.currentTarget));
     };
     card.addEventListener('click', flip);
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
@@ -4255,6 +4413,7 @@ Want a quick quiz or a set of flashcards on ${topic}?` };
   orb.addEventListener('click', interrupt);
 
   const startVoice = async () => {
+    resetActivityFocus();
     if (busy) stopFlag = true;
     $$('.card').forEach(c => c.classList.remove('selected'));
     enterChat();
@@ -4318,8 +4477,9 @@ Want a quick quiz or a set of flashcards on ${topic}?` };
   $('#micBtn').addEventListener('click', startVoice);
   $('#homeMic').addEventListener('click', startVoice);
 
-  const enterChat = () => document.body.classList.add('chatting');
+  const enterChat = () => { resetActivityFocus(); document.body.classList.add('chatting'); };
   function exitChat(stay) {
+    resetActivityFocus();
     const toSpace = stay !== true && session.ctx.kind === 'space' && session.ctx.name;
     if (vActive) endVoice(true);
     collapseCode();
@@ -4335,11 +4495,174 @@ Want a quick quiz or a set of flashcards on ${topic}?` };
   }
   $('#back').addEventListener('click', () => exitChat());
 
+  // Study's Quiz and Flashcards activities open their viewers without a chat turn.
+  // Leave the topic and attachments in the hidden prompt so Back can restore them.
+  let studyPracticeRun = 0, returningToPrompt = false;
+  const openStudyPractice = async (kind, topic, output, inferredActivity = null) => {
+    const run = ++studyPracticeRun;
+    const isFlash = kind === 'flash';
+    const origin = currentView, practice = $('#practiceActivity');
+    const outgoing = origin === 'study' ? $('main') : practice;
+    const chatNav = $('#chatNav'), content = $('#studyPracticeContent'), status = $('#studyPracticeStatus');
+    stopActivityAnimations();
+    // Let generation overlap the outgoing motion rather than adding another wait.
+    // This remains the prototype's simulated generation; no chat is created or saved.
+    const ready = new Promise(resolve => setTimeout(resolve, 420));
+    outgoing.inert = true;
+    if (origin === 'study') chatNav.inert = true;
+    practice.dataset.promptEntry = String(run);
+    try {
+      await Promise.all([
+        animateActivity(outgoing, [
+          { opacity: getComputedStyle(outgoing).opacity, transform: 'translateY(0) scale(1)' },
+          { opacity: 0, transform: 'translateY(-10px) scale(.992)' },
+        ], 180, 0, true),
+        origin === 'study' ? animateActivity(chatNav, [{ opacity: 1 }, { opacity: 0 }], 160, 0, true) : Promise.resolve(),
+      ]);
+      if (run !== studyPracticeRun || currentView !== origin) return;
+
+      // Prepare the matching prompt behind the outgoing view, preserving its exact draft.
+      if (inferredActivity) setActivityDetails(inferredActivity, $(`.card[data-mode="${inferredActivity}"]`));
+      if (selectedActivity && !$('#modes').hidden) {
+        $('#modes').hidden = true;
+        $('#activityFocus').hidden = false;
+        $('#changeActivity').hidden = false;
+        document.body.classList.add('activity-focused');
+      }
+      if (selectedActivity) $('#activitySubmitLabel').hidden = false;
+      resetSession();
+      content.replaceChildren();
+      content.setAttribute('aria-busy', 'true');
+      practice.setAttribute('aria-label', isFlash ? 'Flashcards' : 'Practice quiz');
+      $('#studyPracticeKind').textContent = isFlash ? 'Flashcards · Practice' : 'Practice · Not graded';
+      status.textContent = isFlash ? 'Creating your flashcards…' : 'Creating your quiz…';
+      status.hidden = false;
+      showView('practice');
+      outgoing.inert = false;
+      chatNav.inert = false;
+      window.scrollTo(0, 0);
+      $('#practiceBack').focus({ preventScroll: true });
+      fit();
+      await Promise.all([
+        ready,
+        animateActivity($('.practice-activity-bar'), [{ opacity: 0 }, { opacity: 1 }], 220),
+        animateActivity(status, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], 200),
+      ]);
+      if (run !== studyPracticeRun || currentView !== 'practice') return;
+
+      await animateActivity(status, [{ opacity: 1 }, { opacity: 0 }], 100, 0, true);
+      if (run !== studyPracticeRun || currentView !== 'practice') return;
+      status.hidden = true;
+      status.textContent = '';
+      activityAnimations.forEach(a => { if (a.playState === 'finished') { a.cancel(); activityAnimations.delete(a); } });
+      const viewer = isFlash
+        ? buildFlash(output || flashFor(topic), topic, { standalone: true })
+        : buildQuiz(output || quizFor(topic), { standalone: true, topic });
+      content.inert = true;
+      content.appendChild(viewer);
+      content.setAttribute('aria-busy', 'false');
+      fit();
+      await animateActivity(viewer, [
+        { opacity: 0, transform: 'translateY(18px) scale(.992)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ], 440);
+      if (run !== studyPracticeRun || currentView !== 'practice') return;
+      content.inert = false;
+      if (document.activeElement === $('#practiceBack') || document.activeElement === document.body) {
+        $('#studyPracticeTitle').focus({ preventScroll: true });
+      }
+    } finally {
+      if (practice.dataset.promptEntry === String(run)) {
+        if (outgoing !== practice || !returningToPrompt) outgoing.inert = false;
+        chatNav.inert = false;
+        delete practice.dataset.promptEntry;
+        content.inert = false;
+      }
+    }
+  };
+  const openStudyQuiz = (topic, quiz) => openStudyPractice('quiz', topic, quiz);
+  $('#practiceBack').addEventListener('click', async () => {
+    if (returningToPrompt || currentView !== 'practice') return;
+    returningToPrompt = true;
+    const run = ++studyPracticeRun; // Also cancel generation if Back is used before it finishes.
+    const practice = $('#practiceActivity'), main = $('main'), back = $('#practiceBack');
+    stopActivityAnimations();
+    back.disabled = true;
+    practice.inert = true;
+    try {
+      await animateActivity(practice, [
+        { opacity: getComputedStyle(practice).opacity, transform: 'translateY(0) scale(1)' },
+        { opacity: 0, transform: 'translateY(-10px) scale(.992)' },
+      ], 180, 0, true);
+      if (run !== studyPracticeRun || currentView !== 'practice') return;
+
+      // Own this entrance so the generic page fade does not compete with the prompt motion.
+      main.dataset.promptReturn = 'true';
+      showView('study');
+      practice.inert = false;
+      activityAnimations.forEach(a => { if (a.playState === 'finished') { a.cancel(); activityAnimations.delete(a); } });
+      autosize(); fit();
+      window.scrollTo(0, 0);
+
+      await Promise.all([
+        animateActivity(main, [{ opacity: 0 }, { opacity: 1 }], 240),
+        animateActivity($('#chatNav'), [{ opacity: 0 }, { opacity: 1 }], 280, 35),
+        animateActivity($('#activityFocus'), [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ], 420, 30),
+        animateActivity($('.dock'), [
+          { opacity: 0, transform: 'translateY(22px) scale(.988)' },
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
+        ], 460, 45),
+        animateActivity($('#changeActivity'), [{ opacity: 0 }, { opacity: 1 }], 280, 150),
+      ]);
+      // Restore the cursor once the prompt settles, without taking focus from another action.
+      if (currentView === 'study' && document.body.classList.contains('activity-focused') &&
+          (document.activeElement === document.body || practice.contains(document.activeElement))) {
+        prompt.focus({ preventScroll: true });
+      }
+    } finally {
+      practice.inert = false;
+      back.disabled = false;
+      delete main.dataset.promptReturn;
+      returningToPrompt = false;
+    }
+  });
+
   const send = async (e) => {
     e && e.preventDefault();
     if (busy) { stopFlag = true; return; }
-    const q = prompt.value.trim();
+    const activity = !document.body.classList.contains('chatting') && selectedActivity;
+    const typed = prompt.value.trim();
+    if (activity === 'voice') {
+      await startVoice();
+      if (typed && vActive && !recogBlocked) typedVoiceTurn(typed);
+      return;
+    }
+    // The activity is request metadata, not starter text that overwrites the student's input.
+    const q = typed ? (activity ? modes[activity].prefix : '') + typed : '';
     if (!q) { prompt.focus(); return; }
+    const request = currentView === 'study' && !document.body.classList.contains('chatting') && !vActive
+      ? parseStudyPracticeRequest(typed) : null;
+    const practiceKind = activity === 'quiz' || activity === 'flash' ? activity : request?.kind;
+    if (practiceKind) {
+      const topic = request?.kind === practiceKind ? request.topic : typed;
+      if (!topic) {
+        if (!$('#modes').hidden) {
+          await selectActivity(practiceKind, $(`.card[data-mode="${practiceKind}"]`));
+        } else if (selectedActivity !== practiceKind) {
+          stopActivityAnimations();
+          setActivityDetails(practiceKind, $(`.card[data-mode="${practiceKind}"]`));
+          $('#activitySubmitLabel').hidden = false;
+        }
+        $('#activityHelp').textContent = practiceKind === 'quiz' ? 'Add a topic for your quiz.' : 'Add a topic for your flashcards.';
+        prompt.focus({ preventScroll: true });
+        return;
+      }
+      await openStudyPractice(practiceKind, topic, undefined, activity === 'quiz' || activity === 'flash' ? null : practiceKind);
+      return;
+    }
     if (vActive) { typedVoiceTurn(q); return; }
     enterChat();
     const fileHtml = files.length ? `<div class="files">${files.map(f => `<span>📎 ${esc(f.name)}</span>`).join('')}</div>` : '';
@@ -4902,10 +5225,16 @@ Want a quick quiz or a set of flashcards on ${topic}?` };
   ];
   const lv = { cat: 'recent', q: '', course: '', space: '', sort: 'edited', open: null };
   let currentView = 'study';
-  const TAB_FOR = { study: 'Study', dashboard: 'Dashboard', spaces: 'Spaces' };
+  const TAB_FOR = { study: 'Study', practice: 'Study', dashboard: 'Dashboard', spaces: 'Spaces' };
   function showView(v) {
+    if (v !== 'study') {
+      if (!$('#modes').hidden) resetActivityFocus();
+      else stopActivityAnimations();
+    }
     currentView = v;
-    ['library', 'dashboard', 'spaces'].forEach(k => document.body.classList.toggle('view-' + k, v === k));
+    if (v !== 'practice') studyPracticeRun++;
+    ['library', 'dashboard', 'spaces', 'practice'].forEach(k => document.body.classList.toggle('view-' + k, v === k));
+    $('#practiceActivity').hidden = v !== 'practice';
     $$('nav.tabs button').forEach(b => {
       const on = b.textContent.trim() === TAB_FOR[v];
       b.classList.toggle('active', on);

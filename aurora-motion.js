@@ -6,7 +6,7 @@
  *   3. Chat order: user message, then status, then answer, then widget, then actions.
  *   4. Saving flies a card into "Saved docs" (Study) or Studio's saved list (Spaces).
  *   5. Quiz and flashcard widgets settle in; each new question or card slides in.
- *   6. Study mode cards type their starter prompt into the composer.
+ *   6. Study activity transitions are handled by the Study page without changing typed drafts.
  *   7. View changes fade the view, then stagger only its first few cards or rows.
  *   8. Haptics: a vibration where supported, plus a calm visual cue.
  * Speed: <html data-motion-speed="1.5"> makes everything 1.5x longer (default 1).
@@ -341,6 +341,7 @@
     if (el.matches('.working')) { statusIn(el); return; }
     if (el.matches('.actions')) { once(el, 'am-acts', 800); return; }   // all together, after 200 ms
     if (el.matches('.w-followup[data-noanim]')) return;          // Spaces: the deck flies in; the page itself handles this one
+    if (el.matches('.widget') && el.closest('#practiceActivity')) return; // The standalone viewer owns its prompt-to-practice entrance.
     if (el.matches('.widget, .widget-slot > *, .w-followup')) { once(el, 'am-pop', 820); return; }
     if (el.matches('.saved-row') && el.closest('#savedBody')) { queueMicrotask(onSavedRows); return; }
     // Spaces
@@ -425,34 +426,12 @@
       enterRoot($('#spaces'), () => work ? $$('#spWork .ws-top, #spWork .ws-chat, #spWork .ws-side') : $$('#spOverview .nb-grid > *'), work ? 90 : 70, 8);
     }
     else if (v.startsWith('view-dashboard')) enterRoot($('#dashboard'), () => $$('#dashboard .panel-card, #dashboard .lib-list > *'), 70, 6);
-    else if (!v.endsWith(':chat')) enterRoot($('main'), () => $$('main .card[data-mode]'), 90, 4);
+    else if (v.startsWith('view-practice')) {
+      if (!$('#practiceActivity').hasAttribute('data-prompt-entry')) enterRoot($('#practiceActivity'), () => [], 0, 0);
+    }
+    else if (!v.endsWith(':chat') && !$('main').hasAttribute('data-prompt-return')) enterRoot($('main'), () => $$('main .card[data-mode]'), 90, 4);
   };
   new MutationObserver(enterView).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
-  /* ---------- 6. Mode cards type their starter prompt (1 character every 45 ms) ---------- */
-  document.addEventListener('click', (e) => {
-    const card = e.target.closest('.card[data-mode]');
-    if (!card) return;
-    haptic('commit');
-    setTimeout(() => {
-      const p = $('#prompt');
-      if (!p) return;
-      const form = p.closest('form') || p.parentElement;
-      if (form) once(form, 'am-glow', 1000);
-      const v = p.value;
-      if (!v || document.activeElement !== p) return;
-      let n = 0;
-      p.value = '';
-      const tick = () => {
-        if (document.activeElement !== p || p.value !== v.slice(0, n)) return; // the person started typing
-        n = Math.min(v.length, n + 1);
-        p.value = v.slice(0, n);
-        p.dispatchEvent(new Event('input', { bubbles: true }));
-        if (n < v.length) setTimeout(tick, D(45));
-      };
-      tick();
-    }, 0);
-  });
 
   // First paint of the Study home.
   if (!document.body.classList.contains('chatting')) enterRoot($('main'), () => $$('main .card[data-mode]'), 90, 4);
